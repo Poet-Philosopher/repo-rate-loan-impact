@@ -1,0 +1,48 @@
+{
+  "_disclaimer": "ILLUSTRATIVE SAMPLE DATA ONLY. These spreads and fees are made-up approximations for demonstration. They are NOT live or official bank rates. Always check the bank's website or branch for actual pricing.",
+  "last_updated": "2026-10-10",
+  "banks": [
+    {
+      "name": "SBI",
+      "spreads": {"Home": 2.25, "Personal": 5.60, "Car": 3.00, "Education": 3.20},
+      "processing_fee_pct": {"Home": 0.35, "Personal": 1.00, "Car": 0.25, "Education": 0.00},
+      "processing_fee_cap_inr": 10000
+    },
+    {
+      "name": "HDFC",
+      "spreads": {"Home": 2.60, "Personal": 5.00, "Car": 3.25, "Education": 4.00},
+      "processing_fee_pct": {"Home": 0.50, "Personal": 1.50, "Car": 0.75, "Education": 1.00},
+      "processing_fee_cap_inr": 25000
+    },
+    {
+      "name": "ICICI",
+      "spreads": {"Home": 2.55, "Personal": 5.25, "Car": 3.10, "Education": 3.90},
+      "processing_fee_pct": {"Home": 0.50, "Personal": 1.50, "Car": 0.75, "Education": 1.00},
+      "processing_fee_cap_inr": 20000
+    },
+    {
+      "name": "Axis",
+      "spreads": {"Home": 2.75, "Personal": 5.50, "Car": 3.40, "Education": 4.10},
+      "processing_fee_pct": {"Home": 1.00, "Personal": 1.50, "Car": 1.00, "Education": 1.00},
+      "processing_fee_cap_inr": 15000
+    },
+    {
+      "name": "PNB",
+      "spreads": {"Home": 2.40, "Personal": 6.00, "Car": 3.20, "Education": 3.30},
+      "processing_fee_pct": {"Home": 0.35, "Personal": 1.00, "Car": 0.50, "Education": 0.00},
+      "processing_fee_cap_inr": 15000
+    },
+    {
+      "name": "Bank of Baroda",
+      "spreads": {"Home": 2.30, "Personal": 5.80, "Car": 3.05, "Education": 3.25},
+      "processing_fee_pct": {"Home": 0.50, "Personal": 1.00, "Car": 0.50, "Education": 0.00},
+      "processing_fee_cap_inr": 15000
+    },
+    {
+      "name": "Kotak",
+      "spreads": {"Home": 2.70, "Personal": 5.40, "Car": 3.30, "Education": 4.20},
+      "processing_fee_pct": {"Home": 0.50, "Personal": 1.50, "Car": 1.00, "Education": 1.00},
+      "processing_fee_cap_inr": 20000
+    }
+  ]
+}
