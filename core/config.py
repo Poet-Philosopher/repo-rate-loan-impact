@@ -20,7 +20,7 @@ AUTHOR_NAME = "Poet-Philosopher"  # replace with your full name if you wish
 GITHUB_USERNAME = "Poet-Philosopher"
 GITHUB_URL = f"https://github.com/{GITHUB_USERNAME}"
 REPO_URL = f"{GITHUB_URL}/repo-rate-loan-impact"
-LINKEDIN_URL = "https://www.linkedin.com/in/YOUR-LINKEDIN-HANDLE"  # placeholder
+LINKEDIN_URL = "https://www.linkedin.com/in/abhimanyu-patel-118077215"
 LINKEDIN_IS_PLACEHOLDER = "YOUR-LINKEDIN-HANDLE" in LINKEDIN_URL
 
 BANKS_FILE = Path(__file__).resolve().parent.parent / "data" / "banks.json"
