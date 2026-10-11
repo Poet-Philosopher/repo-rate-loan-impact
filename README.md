@@ -1,14 +1,14 @@
 # 🏦 Repo Rate & Loan Impact
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://YOUR-APP-NAME.streamlit.app)
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://repo-rate-loan-impact-jsfebchzqxbfmnduqedckk.streamlit.app)
 
-> Replace `YOUR-APP-NAME` above with your real Streamlit URL after deploying.
+**Live demo:** https://repo-rate-loan-impact-jsfebchzqxbfmnduqedckk.streamlit.app
 
 A Streamlit web app that shows how your **CIBIL score**, your **bank** and the **RBI repo rate** change your loan's interest rate, EMI and total interest, plus a standalone **EMI calculator** with a full amortization schedule.
 
-![App preview](assets/preview.png)
+![Demo animation](assets/repo-rate-impact-demo.gif)
 
-> Screenshot placeholder: save a screenshot as `assets/preview.png`.
+*The animation above is an illustration made with the app's own calculator (₹20,00,000 home loan, 20 years, CIBIL 750).*
 
 ## Features
 
@@ -67,6 +67,8 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Use Python 3.12 (the pinned package versions do not support newer releases such as 3.14 yet).
+
 ## Run the tests
 
 ```bash
@@ -76,34 +78,20 @@ pytest
 
 ## Deploy on Streamlit Community Cloud
 
-1. Push this repo to GitHub (commands below).
+1. Push this repo to GitHub.
 2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
 3. Click **Create app** and choose **Deploy a public app from GitHub**.
 4. Pick repository `Poet-Philosopher/repo-rate-loan-impact`, branch `main`, main file path `app.py`.
-5. Open **Advanced settings** and choose **Python 3.12**. (Community Cloud ignores `runtime.txt`; the Python version is set here.)
-6. Set a custom subdomain, for example `repo-rate-loan-impact`, then click **Deploy**.
-7. Copy the live URL (like `https://repo-rate-loan-impact.streamlit.app`) into the badge above, the LinkedIn post and the secret below.
-
-### Git commands
-
-```bash
-git init
-git add .
-git commit -m "Initial commit: repo rate loan impact app"
-git branch -M main
-git remote add origin https://github.com/Poet-Philosopher/repo-rate-loan-impact.git
-git push -u origin main
-```
-
-Create the empty repository `repo-rate-loan-impact` on GitHub first (no README, no .gitignore).
+5. Open **Advanced settings** and choose **Python 3.12**. (Community Cloud ignores `runtime.txt`; the Python version is set here when the app is created.)
+6. Set a custom subdomain, then click **Deploy**.
 
 ## Keep the app awake (wake-up workflow)
 
 Community Cloud puts apps to sleep after a period without visitors, and a plain HTTP ping does not wake them. `wake_up.py` opens the app in headless Chromium and clicks **"Yes, get this app back up!"** if it appears. A GitHub Actions workflow runs it every 8 hours.
 
-1. In your GitHub repo go to **Settings > Secrets and variables > Actions > New repository secret**.
-2. Name: `STREAMLIT_APP_URL`. Value: your full app URL, for example `https://repo-rate-loan-impact.streamlit.app`.
-3. Open the **Actions** tab, choose **Wake up Streamlit app** and click **Run workflow** to test it.
+1. In your GitHub repo go to **Settings > Secrets and variables > Actions** (not "Agents"), stay on the **Secrets** tab and click **New repository secret**.
+2. Name: `STREAMLIT_APP_URL`. Value: your full app URL, for example `https://repo-rate-loan-impact-jsfebchzqxbfmnduqedckk.streamlit.app`.
+3. Open the **Actions** tab, choose **Wake up Streamlit app** and click **Run workflow** to test it. A successful run logs `SUCCESS: app is awake and fully loaded`.
 
 Run it locally (optional):
 
@@ -115,7 +103,7 @@ STREAMLIT_APP_URL="https://your-app.streamlit.app" python wake_up.py
 
 ### Troubleshooting: the app still sleeps
 
-- **Workflow fails with "STREAMLIT_APP_URL is not set"**: add the secret (name must match exactly) and re-run.
+- **Workflow fails with exit code 2 or "STREAMLIT_APP_URL is not set"**: the secret is missing, misspelled, or was added under the wrong section (Agents or Variables instead of Actions secrets). Add it as a repository secret and re-run.
 - **Workflow is green but the app still sleeps**: open the latest run log and check for "SUCCESS". Make sure the secret URL is the exact public app URL.
 - **Scheduled runs stopped**: GitHub disables scheduled workflows after about 60 days without repo activity. Push a small commit or re-enable the workflow in the Actions tab.
 - **Schedules can be delayed**: GitHub cron is best-effort and may run late at busy times. Change `0 */8 * * *` to `0 */6 * * *` for extra margin.
@@ -131,13 +119,17 @@ Edit `data/banks.json`. Each bank has:
 - `processing_fee_pct`: fee as a percentage of the loan, per loan type
 - `processing_fee_cap_inr`: maximum fee in rupees
 
-To add a bank, copy an existing block, change `name` and the numbers. Restart the app (or redeploy) to pick up changes. Keep the data labelled as illustrative unless you source it from official bank pages.
+To add a bank, copy an existing block, change `name` and the numbers. Restart the app (or push the change to redeploy) to pick it up. Keep the data labelled as illustrative unless you source it from official bank pages.
 
 Other settings (CIBIL bands, defaults, limits, your LinkedIn link, your display name) live in `core/config.py`.
 
 ## Tech
 
 Python 3.12, Streamlit, Plotly, pandas, pytest, Playwright (wake-up only).
+
+## Author
+
+Built by [Poet-Philosopher](https://github.com/Poet-Philosopher) · [LinkedIn](https://www.linkedin.com/in/abhimanyu-patel-118077215)
 
 ## Licence
 
