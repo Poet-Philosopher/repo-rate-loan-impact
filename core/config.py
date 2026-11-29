@@ -11,10 +11,11 @@ from pathlib import Path
 # Branding / links (edit these before deploying)
 # --------------------------------------------------------------------------- #
 APP_TITLE = "Repo Rate & Loan Impact"
-APP_ICON = "🏦"
+APP_ICON = str(Path(__file__).resolve().parent.parent / "assets" / "favicon.png")
+APP_HEADLINE = "Estimate your loan rate, EMI and total interest"
 APP_TAGLINE = (
-    "See how your CIBIL score, your bank and the RBI repo rate change your "
-    "loan's interest, EMI and total cost."
+    "Priced from your CIBIL score, your bank and the RBI repo rate. "
+    "Test a repo-rate change, or run any loan through the EMI calculator."
 )
 AUTHOR_NAME = "Poet-Philosopher"  # replace with your full name if you wish
 GITHUB_USERNAME = "Poet-Philosopher"

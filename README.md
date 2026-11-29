@@ -1,4 +1,4 @@
-# 🏦 Repo Rate & Loan Impact
+# Repo Rate & Loan Impact
 
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://repo-rate-loan-impact-jsfebchzqxbfmnduqedckk.streamlit.app)
 
@@ -46,6 +46,9 @@ CIBIL premium bands (edit in `core/config.py`):
 ```
 repo-rate-loan-impact/
   app.py                  UI only (3 tabs)
+  ui/widgets.py           Theme loader, React component wrapper, ledger and bank table HTML
+  ui/theme.css            Design tokens and Streamlit overrides
+  ui/bits/                React + Vite source for the React Bits component (dist/ is committed)
   core/calculator.py      EMI, amortization, yearly aggregation, tenure_from_emi, repo scenarios
   core/config.py          CIBIL bands, defaults, limits, branding/links
   core/charts.py          Plotly chart builders
@@ -123,9 +126,23 @@ To add a bank, copy an existing block, change `name` and the numbers. Restart th
 
 Other settings (CIBIL bands, defaults, limits, your LinkedIn link, your display name) live in `core/config.py`.
 
+## Interface
+
+The header and metric cards are a small React component ([React Bits](https://reactbits.dev): `BlurText`, `CountUp`, `SpotlightCard`) embedded in Streamlit as a custom component. The built bundle in `ui/bits/dist` is committed, so deploying needs no Node step. Everything else (inputs, tabs, charts) is Streamlit and Plotly styled by `ui/theme.css` and `core/charts.py`. If `dist/` is missing the app falls back to plain HTML cards.
+
+To change the component:
+
+```bash
+cd ui/bits
+npm install
+npm run build      # writes ui/bits/dist, commit it
+```
+
+React Bits components are MIT with the Commons Clause (David Haz); copies live in `ui/bits/src/bits/`. `CountUp` was extended with Indian (lakh/crore) digit grouping.
+
 ## Tech
 
-Python 3.12, Streamlit, Plotly, pandas, pytest, Playwright (wake-up only).
+Python 3.12, Streamlit, Plotly, pandas, pytest, React 18, Vite, React Bits, Playwright (wake-up only).
 
 ## Author
 

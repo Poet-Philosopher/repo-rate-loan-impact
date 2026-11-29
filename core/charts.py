@@ -10,15 +10,25 @@ from plotly.subplots import make_subplots
 from . import config as cfg
 from .formatting import format_inr, format_inr_compact
 
-PRINCIPAL_COLOR = "#1f6feb"
-INTEREST_COLOR = "#f78166"
-MARKER_CURRENT = "#6e7781"
-MARKER_NEW = "#8250df"
+# One accent marks the cost (interest); everything else is a neutral step.
+ACCENT = "#1f4e9e"
+INTEREST_COLOR = ACCENT
+PRINCIPAL_COLOR = "#d4d4d8"
+EMI_COLOR = "#3f3f46"
+MARKER_CURRENT = "#ffffff"
+MARKER_NEW = ACCENT
+TEXT_PRIMARY = "#18181b"
+TEXT_SECONDARY = "#52525b"
+TEXT_MUTED = "#71717a"
+GRID_COLOR = "rgba(24,24,27,0.07)"
+FONT_SANS = "IBM Plex Sans, system-ui, sans-serif"
+FONT_MONO = "IBM Plex Mono, ui-monospace, monospace"
 CHART_HEIGHT = 380
+PIE_HEIGHT = 340
 TICK_COUNT = 5
 NICE_STEPS = (1, 2, 2.5, 5, 10)
-MARGINS = {"l": 10, "r": 10, "t": 50, "b": 10}
-LEGEND_BELOW = {"orientation": "h", "yanchor": "top", "y": -0.18, "x": 0}
+MARGINS = {"l": 8, "r": 24, "t": 48, "b": 8}
+LEGEND_BELOW = {"orientation": "h", "yanchor": "top", "y": -0.2, "x": 0, "font": {"size": 12.5, "color": TEXT_SECONDARY}}
 
 
 def _nice_ticks(max_value: float) -> tuple[list[float], list[str]]:
@@ -36,38 +46,68 @@ def _nice_ticks(max_value: float) -> tuple[list[float], list[str]]:
     return values, [format_inr_compact(v) for v in values]
 
 
+def _title(text: str) -> dict:
+    return {"text": text, "x": 0, "xanchor": "left", "font": {"size": 15, "color": TEXT_PRIMARY}}
+
+
+def _style_axes(fig: go.Figure) -> None:
+    """Quiet hairline grid, muted mono tick labels, no zero line."""
+    tick_font = {"family": FONT_MONO, "size": 11.5, "color": TEXT_MUTED}
+    title_font = {"family": FONT_SANS, "size": 12.5, "color": TEXT_SECONDARY}
+    fig.update_xaxes(showgrid=False, zeroline=False, showline=True, linecolor=GRID_COLOR,
+                     ticks="", tickfont=tick_font, title_font=title_font)
+    fig.update_yaxes(gridcolor=GRID_COLOR, zeroline=False, showline=False, ticks="",
+                     tickfont=tick_font, title_font=title_font)
+
+
 def _base_layout(fig: go.Figure, title: str) -> go.Figure:
     fig.update_layout(
-        title={"text": title, "x": 0, "font": {"size": 16}},
+        title=_title(title),
         height=CHART_HEIGHT,
         margin=MARGINS,
         legend=LEGEND_BELOW,
         hovermode="x unified",
         template="plotly_white",
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        font={"family": FONT_SANS, "color": TEXT_SECONDARY},
+        hoverlabel={"bgcolor": "#ffffff", "bordercolor": "rgba(24,24,27,0.15)",
+                    "font": {"family": FONT_SANS, "size": 12.5, "color": TEXT_PRIMARY}},
     )
+    _style_axes(fig)
     return fig
 
 
 def principal_interest_pie(principal: float, interest: float) -> go.Figure:
-    """Donut chart of principal vs total interest."""
+    """Ring chart of principal vs total interest, with the interest share in the middle."""
+    share = interest / (principal + interest) * cfg.PERCENT if principal + interest else 0.0
     fig = go.Figure(
         go.Pie(
             labels=["Principal", "Interest"],
             values=[principal, interest],
-            hole=0.5,
-            marker={"colors": [PRINCIPAL_COLOR, INTEREST_COLOR]},
-            textinfo="percent",
+            hole=0.72,
+            marker={"colors": [PRINCIPAL_COLOR, INTEREST_COLOR], "line": {"color": "#ffffff", "width": 3}},
+            textinfo="none",
+            direction="clockwise",
             customdata=[format_inr(principal), format_inr(interest)],
             hovertemplate="%{label}: %{customdata}<br>%{percent}<extra></extra>",
             sort=False,
         )
     )
+    fig.add_annotation(text=f"<span style='font-family:{FONT_MONO};font-size:30px;color:{TEXT_PRIMARY}'>{share:.0f}%</span>"
+                            f"<br><span style='font-size:12.5px;color:{TEXT_MUTED}'>of total is interest</span>",
+                       x=0.5, y=0.5, showarrow=False, align="center")
     fig.update_layout(
-        title={"text": "Principal vs interest", "x": 0, "font": {"size": 16}},
-        height=CHART_HEIGHT,
+        title=_title("Principal vs interest"),
+        height=PIE_HEIGHT,
         margin=MARGINS,
         legend=LEGEND_BELOW,
         template="plotly_white",
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        font={"family": FONT_SANS, "color": TEXT_SECONDARY},
+        hoverlabel={"bgcolor": "#ffffff", "bordercolor": "rgba(24,24,27,0.15)",
+                    "font": {"family": FONT_SANS, "size": 12.5, "color": TEXT_PRIMARY}},
     )
     return fig
 
@@ -83,7 +123,7 @@ def sensitivity_chart(
             y=curve["Total Interest"],
             name="Total interest",
             mode="lines",
-            line={"color": INTEREST_COLOR, "width": 3},
+            line={"color": INTEREST_COLOR, "width": 2.5, "shape": "spline", "smoothing": 0.6},
             customdata=[format_inr(v) for v in curve["Total Interest"]],
             hovertemplate="Total interest: %{customdata}<extra></extra>",
         ),
@@ -95,7 +135,7 @@ def sensitivity_chart(
             y=curve["EMI"],
             name="EMI",
             mode="lines",
-            line={"color": PRINCIPAL_COLOR, "width": 3, "dash": "dash"},
+            line={"color": EMI_COLOR, "width": 2, "dash": "dot", "shape": "spline", "smoothing": 0.6},
             customdata=[format_inr(v) for v in curve["EMI"]],
             hovertemplate="EMI: %{customdata}<extra></extra>",
         ),
@@ -103,7 +143,7 @@ def sensitivity_chart(
     )
     for label, point, color, symbol in (
         ("Current repo", current, MARKER_CURRENT, "circle"),
-        ("New repo", new, MARKER_NEW, "diamond"),
+        ("New repo", new, MARKER_NEW, "circle"),
     ):
         for axis_is_secondary, key in ((False, "Total Interest"), (True, "EMI")):
             fig.add_trace(
@@ -114,8 +154,8 @@ def sensitivity_chart(
                     name=f"{label} ({point['Repo Rate']:.2f}%)",
                     showlegend=not axis_is_secondary,
                     legendgroup=label,
-                    marker={"size": 13, "color": color, "symbol": symbol,
-                            "line": {"width": 2, "color": "white"}},
+                    marker={"size": 12, "color": color, "symbol": symbol,
+                            "line": {"width": 2, "color": TEXT_PRIMARY if color == MARKER_CURRENT else "#ffffff"}},
                     customdata=[format_inr(point[key])],
                     hovertemplate=f"{label}: %{{customdata}}<extra></extra>",
                 ),
@@ -147,7 +187,7 @@ def yearly_stacked_bar(yearly: pd.DataFrame) -> go.Figure:
             )
         )
     _base_layout(fig, "Principal vs interest paid each year")
-    fig.update_layout(barmode="stack")
+    fig.update_layout(barmode="stack", bargap=0.28)
     vals, text = _nice_ticks(float(yearly["Total Paid"].max()))
     fig.update_yaxes(tickvals=vals, ticktext=text, title_text="Paid in year")
     fig.update_xaxes(title_text="Year", dtick=1 if len(yearly) <= 15 else None)
@@ -164,7 +204,8 @@ def balance_line(monthly: pd.DataFrame, principal: float) -> go.Figure:
             y=balance,
             mode="lines",
             fill="tozeroy",
-            line={"color": PRINCIPAL_COLOR, "width": 3},
+            fillcolor="rgba(31,78,158,0.07)",
+            line={"color": ACCENT, "width": 2.5},
             name="Outstanding balance",
             customdata=[format_inr(v) for v in balance],
             hovertemplate="Year %{x:.1f}: %{customdata}<extra></extra>",

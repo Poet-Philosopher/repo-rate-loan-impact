@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Callable
 
 import pandas as pd
@@ -17,6 +18,7 @@ from core.formatting import (
     format_inr_words,
     format_percent,
 )
+from ui import widgets as ui
 
 st.set_page_config(
     page_title=f"{cfg.APP_TITLE} | EMI, CIBIL & RBI repo rate",
@@ -24,26 +26,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-
-CUSTOM_CSS = (
-    "<style>"
-    ".block-container{padding-top:1.5rem;padding-bottom:3rem;max-width:1200px;}"
-    ".hero h1{margin-bottom:.2rem;font-size:2rem;}"
-    ".hero p{font-size:1.05rem;opacity:.8;margin-bottom:.5rem;}"
-    ".card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));"
-    "gap:.75rem;margin:.5rem 0 1rem;}"
-    ".card{background:rgba(31,111,235,.07);border:1px solid rgba(31,111,235,.18);"
-    "border-radius:12px;padding:.75rem 1rem;}"
-    ".card .label{font-size:.72rem;opacity:.75;text-transform:uppercase;letter-spacing:.04em;}"
-    ".card .value{font-size:1.4rem;font-weight:700;line-height:1.35;word-break:break-word;}"
-    ".card .sub{font-size:.78rem;opacity:.7;}"
-    ".card .delta{font-size:.85rem;font-weight:600;}"
-    ".delta.good{color:#1a7f37;}.delta.bad{color:#cf222e;}.delta.neutral{opacity:.7;}"
-    "@media (max-width:640px){.hero h1{font-size:1.5rem;}.card .value{font-size:1.15rem;}"
-    ".card-grid{grid-template-columns:repeat(2,1fr);}}"
-    "</style>"
-)
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+ui.inject_theme()
 
 
 # --------------------------------------------------------------------------- #
@@ -128,27 +111,11 @@ def amount_caption(value: float) -> str:
     return f"{format_inr(value)} ({words})" if words else format_inr(value)
 
 
-def delta_html(change: float, formatter: Callable[[float], str]) -> tuple[str, str]:
-    """Return (text, css class). Lower is better for every loan-cost metric."""
+def delta(change: float, formatter: Callable[[float], str]) -> ui.Delta:
+    """Change versus the current loan. Lower is better for every loan-cost metric."""
     if abs(change) < 1e-9:
-        return "No change", "neutral"
-    arrow = "▲" if change > 0 else "▼"
-    return f"{arrow} {formatter(abs(change))}", ("bad" if change > 0 else "good")
-
-
-def card(label: str, value: str, sub: str = "", delta: tuple[str, str] | None = None) -> str:
-    """HTML for one metric card."""
-    html = f'<div class="card"><div class="label">{label}</div><div class="value">{value}</div>'
-    if sub:
-        html += f'<div class="sub">{sub}</div>'
-    if delta:
-        html += f'<div class="delta {delta[1]}">{delta[0]}</div>'
-    return html + "</div>"
-
-
-def show_cards(cards: list[str]) -> None:
-    """Render metric cards in a responsive grid (2-up on phones)."""
-    st.markdown(f'<div class="card-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+        return ui.Delta("No change")
+    return ui.Delta(formatter(abs(change)), "bad" if change > 0 else "good", "up" if change > 0 else "down")
 
 
 def schedule_for_display(df: pd.DataFrame, money_cols: list[str], pct_cols: list[str]) -> pd.DataFrame:
@@ -166,7 +133,7 @@ def schedule_for_display(df: pd.DataFrame, money_cols: list[str], pct_cols: list
 
 def bold_total_row(row: pd.Series) -> list[str]:
     """Styler helper: bold the 'Total' row."""
-    return ["font-weight:700;background-color:rgba(31,111,235,.10)"] * len(row) if row.get("Year") == "Total" else [""] * len(row)
+    return ["font-weight:500;background-color:rgba(24,24,27,.06)"] * len(row) if row.get("Year") == "Total" else [""] * len(row)
 
 
 def to_csv_bytes(df: pd.DataFrame) -> bytes:
@@ -197,7 +164,7 @@ class LoanContext:
 def render_loan_tab(banks: list[dict[str, Any]]) -> LoanContext | None:
     """Tab 1: loan interest by CIBIL score and bank."""
     bank_names = [b["name"] for b in banks]
-    with st.container(border=True):
+    with st.container(border=True, key="panel-loan"):
         c1, c2, c3 = st.columns(3)
         loan_type = c1.selectbox("Loan type", cfg.LOAN_TYPES, index=cfg.LOAN_TYPES.index(cfg.DEFAULT_LOAN_TYPE))
         bank_name = c2.selectbox("Bank", bank_names, index=bank_names.index(cfg.DEFAULT_BANK))
@@ -244,47 +211,39 @@ def render_loan_tab(banks: list[dict[str, Any]]) -> LoanContext | None:
             "The numbers below show what the loan would cost *if* approved."
         )
 
-    show_cards([
-        card("Applicable interest rate", format_percent(rate), f"CIBIL band: {band.label}"),
-        card("Monthly EMI", format_inr(snap.emi)),
-        card("Total interest", format_inr(snap.total_interest)),
-        card("Total payable", format_inr(snap.total_payable)),
-    ])
+    ui.render_cards([
+        ui.percent_card("Applicable interest rate", rate, sub=f"CIBIL band: {band.label}"),
+        ui.inr_card("Monthly EMI", snap.emi, featured=True),
+        ui.inr_card("Total interest", snap.total_interest),
+        ui.inr_card("Total payable", snap.total_payable),
+    ], key="cards-loan")
 
-    left, right = st.columns([1, 1])
+    left, right = st.columns([5, 7], gap="large")
     with left:
         st.plotly_chart(charts.principal_interest_pie(principal, snap.total_interest), use_container_width=True)
     with right:
-        st.markdown("**How your rate is built**")
         parts = [("RBI repo rate", repo), (f"{bank_name} spread ({loan_type})", spread),
                  (f"CIBIL risk premium ({cibil})", band.premium)]
         if rate_type == cfg.RATE_FIXED:
             parts.append(("Fixed-rate markup", cfg.FIXED_RATE_MARKUP))
-        table = pd.DataFrame({"Component": [p[0] for p in parts] + ["Applicable rate"],
-                              "Rate": [format_percent(p[1]) for p in parts] + [format_percent(rate)]})
-        st.dataframe(table, hide_index=True, use_container_width=True)
-        if rate_type == cfg.RATE_FIXED:
-            st.caption("Fixed-rate loans do not change when the repo rate changes.")
-        st.caption("Rate = repo + bank spread + CIBIL premium (EBLR model).")
+        note = ("Fixed-rate loans do not change when the repo rate changes"
+                if rate_type == cfg.RATE_FIXED else "Rate = repo + bank spread + CIBIL premium (EBLR model)")
+        st.markdown(
+            ui.ledger_html("How your rate is built", [(label, format_percent(value)) for label, value in parts],
+                           ("Applicable rate", format_percent(rate)), note),
+            unsafe_allow_html=True,
+        )
 
     st.subheader("Compare banks")
-    st.caption("Same inputs across all banks, sorted by lowest total interest. Sample data, not live rates.")
+    st.caption("Same inputs across all banks, sorted by lowest total interest. Sample data, not live rates")
     comparison = get_bank_comparison(loan_type, principal, months, repo, band.premium, rate_type)
-    display = comparison.copy()
-    display.insert(0, "Rank", range(1, len(display) + 1))
-    display["Note"] = ["✅ Best" if i == 0 else ("Your pick" if b == bank_name else "")
-                       for i, b in enumerate(display["Bank"])]
-    styled = (
-        display.style
-        .format({"Interest Rate": format_percent, "EMI": format_inr, "Total Interest": format_inr,
-                 "Total Payable": format_inr, "Processing Fee": format_inr})
-        .apply(lambda row: ["background-color:rgba(26,127,55,.18);font-weight:700"] * len(row)
-               if row["Rank"] == 1 else [""] * len(row), axis=1)
-    )
-    st.dataframe(styled, hide_index=True, use_container_width=True)
+    st.markdown(ui.comparison_html(comparison, bank_name), unsafe_allow_html=True)
     best = comparison.iloc[0]
-    st.success(f"Lowest total interest: **{best['Bank']}** at {format_percent(best['Interest Rate'])} "
-               f"({format_inr(best['Total Interest'])} interest).")
+    st.markdown(
+        f'<p class="summary">Lowest total interest: <b>{best["Bank"]}</b> at {format_percent(best["Interest Rate"])}, '
+        f'with {format_inr(best["Total Interest"])} in interest.</p>',
+        unsafe_allow_html=True,
+    )
 
     return LoanContext(loan_type, bank_name, cibil, principal, years, months, repo, rate_type,
                        spread, band.premium, rate)
@@ -338,41 +297,44 @@ def render_repo_tab(ctx: LoanContext | None) -> None:
         change = new_repo - ctx.repo
         if mode == MODE_TENURE_FIXED:
             b, a = scenario.before, scenario.after
-            show_cards([
-                card("Interest rate", format_percent(a.rate), f"Before: {format_percent(b.rate)}",
-                     delta_html(scenario.delta_rate, lambda v: f"{v:.2f}%")),
-                card("Monthly EMI", format_inr(a.emi), f"Before: {format_inr(b.emi)}",
-                     delta_html(scenario.delta_emi, format_inr)),
-                card("Total interest", format_inr(a.total_interest), f"Before: {format_inr(b.total_interest)}",
-                     delta_html(scenario.delta_interest, format_inr)),
-                card("Total payable", format_inr(a.total_payable), f"Before: {format_inr(b.total_payable)}",
-                     delta_html(scenario.delta_payable, format_inr)),
-            ])
-            st.markdown(f"**{summary_sentence(change, scenario.delta_emi, scenario.delta_interest)}**")
+            ui.render_cards([
+                ui.percent_card("Interest rate", a.rate, sub=f"Before: {format_percent(b.rate)}",
+                                delta=delta(scenario.delta_rate, lambda v: f"{v:.2f}%")),
+                ui.inr_card("Monthly EMI", a.emi, sub=f"Before: {format_inr(b.emi)}",
+                            delta=delta(scenario.delta_emi, format_inr), featured=True),
+                ui.inr_card("Total interest", a.total_interest, sub=f"Before: {format_inr(b.total_interest)}",
+                            delta=delta(scenario.delta_interest, format_inr)),
+                ui.inr_card("Total payable", a.total_payable, sub=f"Before: {format_inr(b.total_payable)}",
+                            delta=delta(scenario.delta_payable, format_inr)),
+            ], key="cards-repo")
+            st.markdown(f'<p class="summary">{summary_sentence(change, scenario.delta_emi, scenario.delta_interest)}</p>',
+                        unsafe_allow_html=True)
         else:
             same = get_same_emi(ctx.principal, ctx.months, scenario.before.rate, scenario.after.rate)
-            tenure_delta = ("No change", "neutral") if same.delta_months == 0 else (
-                f"{'▲' if same.delta_months > 0 else '▼'} {format_duration(abs(same.delta_months))}",
-                "bad" if same.delta_months > 0 else "good")
-            show_cards([
-                card("New tenure", format_duration(same.months_after), f"Before: {format_duration(same.months_before)}",
-                     tenure_delta),
-                card("Monthly EMI (unchanged)", format_inr(same.emi)),
-                card("Total interest", format_inr(same.interest_after), f"Before: {format_inr(same.interest_before)}",
-                     delta_html(same.delta_interest, format_inr)),
-                card("Total payable", format_inr(same.payable_after), f"Before: {format_inr(same.payable_before)}",
-                     delta_html(same.delta_payable, format_inr)),
-            ])
+            tenure_delta = ui.Delta("No change") if same.delta_months == 0 else ui.Delta(
+                format_duration(abs(same.delta_months)),
+                "bad" if same.delta_months > 0 else "good",
+                "up" if same.delta_months > 0 else "down")
+            ui.render_cards([
+                ui.text_card("New tenure", format_duration(same.months_after),
+                             sub=f"Before: {format_duration(same.months_before)}", delta=tenure_delta),
+                ui.inr_card("Monthly EMI (unchanged)", same.emi, featured=True),
+                ui.inr_card("Total interest", same.interest_after, sub=f"Before: {format_inr(same.interest_before)}",
+                            delta=delta(same.delta_interest, format_inr)),
+                ui.inr_card("Total payable", same.payable_after, sub=f"Before: {format_inr(same.payable_before)}",
+                            delta=delta(same.delta_payable, format_inr)),
+            ], key="cards-repo")
             if same.delta_months == 0:
-                st.markdown("**Move the new repo rate slider to see how your tenure would change.**")
+                sentence = "Move the new repo rate slider to see how your tenure would change."
             else:
                 longer = same.delta_months > 0
-                st.markdown(
-                    f"**If you keep paying {format_inr(same.emi)} a month, a {abs(change):.2f}% "
+                sentence = (
+                    f"If you keep paying {format_inr(same.emi)} a month, a {abs(change):.2f}% "
                     f"{'increase' if change > 0 else 'decrease'} in the repo rate makes your loan "
                     f"{format_duration(abs(same.delta_months))} {'longer' if longer else 'shorter'} "
                     f"and {'adds' if same.delta_interest > 0 else 'saves'} "
-                    f"{format_inr(abs(same.delta_interest))} in interest.**")
+                    f"{format_inr(abs(same.delta_interest))} in interest.")
+            st.markdown(f'<p class="summary">{sentence}</p>', unsafe_allow_html=True)
 
         curve = get_sensitivity(ctx.principal, ctx.months, ctx.spread, ctx.premium, ctx.rate_type)
         current_pt = calc.repo_point(ctx.principal, ctx.months, ctx.repo, ctx.spread, ctx.premium, ctx.rate_type)
@@ -389,7 +351,7 @@ def render_repo_tab(ctx: LoanContext | None) -> None:
 # --------------------------------------------------------------------------- #
 def render_emi_tab() -> None:
     """Tab 3: standalone EMI calculator with amortization."""
-    with st.container(border=True):
+    with st.container(border=True, key="panel-emi"):
         c1, c2, c3 = st.columns(3)
         with c1:
             principal = int(synced_input("Principal amount (₹)", "emi_principal", cfg.LOAN_MIN,
@@ -418,14 +380,15 @@ def render_emi_tab() -> None:
         return
 
     ratio = snap.total_interest / principal
-    show_cards([
-        card("Monthly EMI", format_inr(snap.emi)),
-        card("Total interest", format_inr(snap.total_interest)),
-        card("Total payment", format_inr(snap.total_payable)),
-        card("Interest : principal", f"{ratio:.2f}x", f"Interest is {ratio * cfg.PERCENT:.0f}% of principal"),
-    ])
+    ui.render_cards([
+        ui.inr_card("Monthly EMI", snap.emi, featured=True),
+        ui.inr_card("Total interest", snap.total_interest),
+        ui.inr_card("Total payment", snap.total_payable),
+        ui.Card("Interest to principal", f"{ratio:.2f}x", value=round(ratio, 2), suffix="x", decimals=2,
+                sub=f"Interest is {ratio * cfg.PERCENT:.0f}% of principal"),
+    ], key="cards-emi")
     if rate == 0:
-        st.caption("0% interest: EMI = principal ÷ months.")
+        st.caption("0% interest: EMI = principal ÷ months")
     if months % cfg.MONTHS_PER_YEAR:
         st.caption(f"The final year covers only {months % cfg.MONTHS_PER_YEAR} month(s), because the tenure is not a whole number of years.")
 
@@ -444,9 +407,9 @@ def render_emi_tab() -> None:
         st.dataframe(shown, hide_index=True, use_container_width=True, height=400)
 
     d1, d2 = st.columns(2)
-    d1.download_button("⬇️ Download yearly schedule (CSV)", to_csv_bytes(calc.append_totals_row(yearly)),
+    d1.download_button("Download yearly schedule (CSV)", to_csv_bytes(calc.append_totals_row(yearly)),
                        "yearly_amortization.csv", "text/csv", use_container_width=True)
-    d2.download_button("⬇️ Download monthly schedule (CSV)", to_csv_bytes(monthly),
+    d2.download_button("Download monthly schedule (CSV)", to_csv_bytes(monthly),
                        "monthly_amortization.csv", "text/csv", use_container_width=True)
 
     st.plotly_chart(charts.yearly_stacked_bar(yearly), use_container_width=True)
@@ -456,44 +419,52 @@ def render_emi_tab() -> None:
 # --------------------------------------------------------------------------- #
 # Page
 # --------------------------------------------------------------------------- #
-def render_footer(disclaimer: str) -> None:
-    """How-it-works expander, disclaimer and footer."""
+def render_footer() -> None:
+    """How-it-works expander, disclaimer and credit line."""
     with st.expander("How it works"):
         st.markdown(
-            "- **Floating rate** = RBI repo rate + bank spread + CIBIL risk premium (EBLR model).\n"
-            "- **EMI** = P × r × (1+r)ⁿ ÷ ((1+r)ⁿ − 1), where r = annual rate ÷ 12 ÷ 100 and n = months.\n"
-            "- **Each month**: interest = balance × r; principal = EMI − interest; balance −= principal.\n"
-            "- **Same-EMI tenure**: n = −ln(1 − P·r ÷ EMI) ÷ ln(1 + r).\n"
+            "- **Floating rate** = RBI repo rate + bank spread + CIBIL risk premium (EBLR model)\n"
+            "- **EMI** = P × r × (1+r)ⁿ ÷ ((1+r)ⁿ − 1), where r = annual rate ÷ 12 ÷ 100 and n = months\n"
+            "- **Each month**: interest = balance × r; principal = EMI − interest; balance −= principal\n"
+            "- **Same-EMI tenure**: n = −ln(1 − P·r ÷ EMI) ÷ ln(1 + r)\n"
             "- **CIBIL premium bands**: 800+ → 0%, 750-799 → 0.25%, 700-749 → 0.75%, 650-699 → 1.5%, "
-            "600-649 → 2.5%, below 600 → 4% (approval unlikely).\n"
-            "- Numbers are rounded only for display, never inside the calculations."
+            "600-649 → 2.5%, below 600 → 4% (approval unlikely)\n"
+            "- Numbers are rounded only for display, never inside the calculations"
         )
-    st.warning(
-        "**Disclaimer:** This tool gives estimates only and is not financial advice. "
-        "Bank spreads and fees are **illustrative sample data, not live bank rates**. "
-        "Check with your bank before making decisions. " + disclaimer
-    )
-    linkedin = (f'<a href="{cfg.LINKEDIN_URL}" target="_blank">LinkedIn (add your link in core/config.py)</a>'
-                if cfg.LINKEDIN_IS_PLACEHOLDER else f'<a href="{cfg.LINKEDIN_URL}" target="_blank">LinkedIn</a>')
     st.markdown(
-        f'<div style="text-align:center;opacity:.8;margin-top:1rem;">Built by <b>{cfg.AUTHOR_NAME}</b> · '
-        f'<a href="{cfg.GITHUB_URL}" target="_blank">GitHub: {cfg.GITHUB_USERNAME}</a> · {linkedin} · '
-        f'<a href="{cfg.REPO_URL}" target="_blank">Source code</a></div>',
+        '<div class="fineprint">Estimates only, not financial advice. Bank spreads and fees are illustrative '
+        "sample data, not live bank rates. Check with your bank before making decisions."
+        f'<div class="credit">Built by {cfg.AUTHOR_NAME} · '
+        f'<a href="{cfg.GITHUB_URL}" target="_blank" rel="noreferrer">GitHub</a> · '
+        f'<a href="{cfg.LINKEDIN_URL}" target="_blank" rel="noreferrer">LinkedIn</a> · '
+        f'<a href="{cfg.REPO_URL}" target="_blank" rel="noreferrer">Source code</a></div></div>',
         unsafe_allow_html=True,
     )
+
+
+def updated_label(raw: str) -> str:
+    """'2026-10-10' -> '10 Oct 2026' (empty if the date is missing or malformed)."""
+    try:
+        return datetime.strptime(raw, "%Y-%m-%d").strftime("%d %b %Y").lstrip("0")
+    except ValueError:
+        return ""
 
 
 def main() -> None:
     """Render the app."""
-    st.markdown(
-        f'<div class="hero"><h1>{cfg.APP_ICON} {cfg.APP_TITLE}</h1><p>{cfg.APP_TAGLINE}</p></div>',
-        unsafe_allow_html=True,
-    )
     try:
         data = get_banks()
     except BankDataError as exc:
         st.error(f"Could not load bank data: {exc}")
         st.stop()
+
+    stamp = updated_label(data.get("last_updated", ""))
+    ui.render_header(
+        cfg.APP_HEADLINE,
+        cfg.APP_TAGLINE,
+        "Illustrative bank data" + (f" · updated {stamp}" if stamp else ""),
+        [("GitHub", cfg.GITHUB_URL), ("LinkedIn", cfg.LINKEDIN_URL), ("Source code", cfg.REPO_URL)],
+    )
 
     tab1, tab2, tab3 = st.tabs(["Loan Interest by CIBIL & Bank", "Repo Rate Impact", "EMI Calculator"])
     with tab1:
@@ -502,7 +473,7 @@ def main() -> None:
         render_repo_tab(ctx)
     with tab3:
         render_emi_tab()
-    render_footer("")
+    render_footer()
 
 
 main()
